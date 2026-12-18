@@ -13,6 +13,8 @@
       --border: #e2e6ec;
       --accent: #0f766e;
       --accent-bg: #f0fdfa;
+      --warn-border: #d97706;
+      --warn-bg: rgba(217, 119, 6, 0.12);
     }
 
     @media (prefers-color-scheme: dark) {
@@ -24,10 +26,12 @@
         --border: #2a2f3a;
         --accent: #2dd4bf;
         --accent-bg: #132a28;
+        --warn-border: #f59e0b;
+        --warn-bg: rgba(245, 158, 11, 0.14);
       }
     }
 
-    * { box-sizing: border-box; }
+    *, *::before, *::after { box-sizing: border-box; }
 
     body {
       margin: 0;
@@ -54,6 +58,16 @@
 
     .meta {
       color: var(--muted);
+      font-size: 0.9rem;
+    }
+
+    .warning {
+      margin-top: 0.75rem;
+      padding: 0.75rem 0.95rem;
+      border-radius: 10px;
+      border: 1px solid var(--warn-border);
+      background: var(--warn-bg);
+      color: var(--text);
       font-size: 0.9rem;
     }
 
@@ -110,14 +124,17 @@
     <header>
       <h1>Bin Collections</h1>
       <div class="meta" id="updated">Loading…</div>
+      <div class="warning" id="stale-warning" role="status" hidden></div>
     </header>
     <section class="list" id="bins" aria-live="polite"></section>
-    <footer style="margin-top: 2rem; font-size: 0.9rem; color: var(--muted); text-align: center;">
+    <footer style="margin-top: 2rem; font-size: 0.3rem; color: var(--muted); text-align: center;">
       <a href="https://bobbinz.co.uk" style="color: inherit;">bobbinz.co.uk</a>
     </footer>
   </main>
 
   <script>
+    const STALE_AFTER_HOURS = 48;
+
     const fmtDate = new Intl.DateTimeFormat("en-GB", {
       weekday: "long",
       day: "numeric",
@@ -136,23 +153,48 @@
       return new Date(Date.UTC(y, m - 1, d));
     }
 
+    function renderUpdated(lastUpdated) {
+      const updatedEl = document.getElementById("updated");
+      const warningEl = document.getElementById("stale-warning");
+
+      if (!lastUpdated) {
+        updatedEl.textContent = "Schedule loaded";
+        warningEl.hidden = true;
+        return;
+      }
+
+      const dt = new Date(lastUpdated);
+      if (Number.isNaN(dt.getTime())) {
+        updatedEl.textContent = `Updated: ${lastUpdated}`;
+        warningEl.hidden = true;
+        return;
+      }
+
+      updatedEl.textContent = `Updated ${fmtUpdated.format(dt)}`;
+
+      const ageHours = (Date.now() - dt.getTime()) / (1000 * 60 * 60);
+      if (ageHours > STALE_AFTER_HOURS) {
+        const days = Math.floor(ageHours / 24);
+        const ageLabel = days >= 1
+          ? `${days} day${days === 1 ? "" : "s"}`
+          : `${Math.floor(ageHours)} hours`;
+        warningEl.textContent = `Heads up: this schedule hasn't updated in ${ageLabel}. Check the council site or Home Assistant if dates look off.`;
+        warningEl.hidden = false;
+      } else {
+        warningEl.hidden = true;
+      }
+    }
+
     async function loadBins() {
       const listEl = document.getElementById("bins");
-      const updatedEl = document.getElementById("updated");
+      const warningEl = document.getElementById("stale-warning");
 
       try {
         const res = await fetch(`./bins.json?t=${Date.now()}`, { cache: "no-store" });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const data = await res.json();
 
-        if (data.last_updated) {
-          const dt = new Date(data.last_updated);
-          updatedEl.textContent = Number.isNaN(dt.getTime())
-            ? `Updated: ${data.last_updated}`
-            : `Updated ${fmtUpdated.format(dt)}`;
-        } else {
-          updatedEl.textContent = "Schedule loaded";
-        }
+        renderUpdated(data.last_updated);
 
         const bins = Array.isArray(data.bins) ? [...data.bins] : [];
         bins.sort((a, b) => String(a.next_collection || "").localeCompare(String(b.next_collection || "")));
@@ -184,7 +226,8 @@
           listEl.append(card);
         }
       } catch (err) {
-        updatedEl.textContent = "Could not load schedule";
+        warningEl.hidden = true;
+        document.getElementById("updated").textContent = "Could not load schedule";
         listEl.innerHTML = `<div class="error">Failed to load bins.json (${err.message}).</div>`;
       }
     }
