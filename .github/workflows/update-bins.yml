@@ -1,0 +1,33 @@
+name: Update bins.json
+
+on:
+  repository_dispatch:
+    types: [update_bins]
+
+permissions:
+  contents: write
+
+jobs:
+  update-bins:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Write bins.json
+        env:
+          PAYLOAD: ${{ toJSON(github.event.client_payload) }}
+        run: |
+          printf '%s\n' "$PAYLOAD" > bins.json
+
+      - name: Commit and push if changed
+        run: |
+          if [ -z "$(git status --porcelain)" ]; then
+            echo "No changes to bins.json"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add bins.json
+          git commit -m "chore: update bins.json"
+          git push
