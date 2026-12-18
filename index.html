@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Bin Collections</title>
+  <style>
+    :root {
+      --bg: #f6f7f8;
+      --card: #ffffff;
+      --text: #181a1f;
+      --muted: #5c6370;
+      --border: #e2e6ec;
+      --accent: #0f766e;
+      --accent-bg: #f0fdfa;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0f1115;
+        --card: #171a21;
+        --text: #eef1f5;
+        --muted: #9aa3b2;
+        --border: #2a2f3a;
+        --accent: #2dd4bf;
+        --accent-bg: #132a28;
+      }
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+      padding: 2rem 1rem;
+    }
+
+    main {
+      max-width: 640px;
+      margin: 0 auto;
+    }
+
+    header {
+      margin-bottom: 1.5rem;
+    }
+
+    h1 {
+      margin: 0 0 0.25rem;
+      font-size: 1.6rem;
+    }
+
+    .meta {
+      color: var(--muted);
+      font-size: 0.9rem;
+    }
+
+    .list {
+      display: grid;
+      gap: 0.75rem;
+    }
+
+    .bin {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 1rem;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1rem 1.15rem;
+    }
+
+    .bin.next-up {
+      border-color: var(--accent);
+      background: var(--accent-bg);
+    }
+
+    .bin-name {
+      font-weight: 600;
+      font-size: 1.05rem;
+    }
+
+    .bin-date {
+      color: var(--muted);
+      font-size: 0.875rem;
+      margin-top: 0.15rem;
+    }
+
+    .bin-when {
+      font-weight: 600;
+      text-align: right;
+      white-space: nowrap;
+    }
+
+    .error {
+      background: var(--card);
+      border: 1px solid #dc2626;
+      color: #dc2626;
+      border-radius: 12px;
+      padding: 1rem;
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>Bin Collections</h1>
+      <div class="meta" id="updated">Loading…</div>
+    </header>
+    <section class="list" id="bins" aria-live="polite"></section>
+  </main>
+
+  <script>
+    const fmtDate = new Intl.DateTimeFormat("en-GB", {
+      weekday: "short",
+      day: "numeric",
+      month: "short",
+      year: "numeric"
+    });
+
+    const fmtUpdated = new Intl.DateTimeFormat("en-GB", {
+      dateStyle: "medium",
+      timeStyle: "short"
+    });
+
+    function parseIsoDate(iso) {
+      const [y, m, d] = String(iso).split("-").map(Number);
+      if (!y || !m || !d) return null;
+      return new Date(Date.UTC(y, m - 1, d));
+    }
+
+    async function loadBins() {
+      const listEl = document.getElementById("bins");
+      const updatedEl = document.getElementById("updated");
+
+      try {
+        const res = await fetch(`./bins.json?t=${Date.now()}`, { cache: "no-store" });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+
+        if (data.last_updated) {
+          const dt = new Date(data.last_updated);
+          updatedEl.textContent = Number.isNaN(dt.getTime())
+            ? `Updated: ${data.last_updated}`
+            : `Updated ${fmtUpdated.format(dt)}`;
+        } else {
+          updatedEl.textContent = "Schedule loaded";
+        }
+
+        const bins = Array.isArray(data.bins) ? [...data.bins] : [];
+        bins.sort((a, b) => String(a.next_collection || "").localeCompare(String(b.next_collection || "")));
+
+        const earliestDate = bins[0]?.next_collection;
+
+        listEl.innerHTML = "";
+        for (const bin of bins) {
+          const card = document.createElement("article");
+          card.className = "bin" + (earliestDate && bin.next_collection === earliestDate ? " next-up" : "");
+
+          const left = document.createElement("div");
+          const name = document.createElement("div");
+          name.className = "bin-name";
+          name.textContent = bin.name || "Bin";
+
+          const date = document.createElement("div");
+          date.className = "bin-date";
+          const parsed = parseIsoDate(bin.next_collection);
+          date.textContent = parsed ? fmtDate.format(parsed) : (bin.next_collection || "Unknown date");
+
+          left.append(name, date);
+
+          const right = document.createElement("div");
+          right.className = "bin-when";
+          right.textContent = bin.human_readable || "";
+
+          card.append(left, right);
+          listEl.append(card);
+        }
+      } catch (err) {
+        updatedEl.textContent = "Could not load schedule";
+        listEl.innerHTML = `<div class="error">Failed to load bins.json (${err.message}).</div>`;
+      }
+    }
+
+    loadBins();
+  </script>
+</body>
+</html>
