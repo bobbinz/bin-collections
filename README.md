@@ -1,3 +1,5 @@
+![Bin Collections logo](./icon.png)
+
 # Bin Collection Dashboard
 
 [![Home Assistant](https://img.shields.io/badge/Home%20Assistant-41BDF5?logo=home-assistant&logoColor=white)](https://www.home-assistant.io/)
