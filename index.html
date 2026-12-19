@@ -4,6 +4,18 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Bin Collections</title>
+
+  <meta name="theme-color" content="#0f766e">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Bins">
+
+  <link rel="icon" type="image/png" sizes="192x192" href="./favicon.png">
+  <link rel="icon" type="image/png" sizes="512x512" href="./icon.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png">
+  <link rel="manifest" href="./manifest.json">
+
   <style>
     :root {
       --bg: #f6f7f8;
@@ -39,7 +51,7 @@
       background: var(--bg);
       color: var(--text);
       line-height: 1.45;
-      padding: 2rem 1rem;
+      padding: 2rem 1rem 5.5rem;
     }
 
     main {
@@ -116,6 +128,56 @@
       border-radius: 12px;
       padding: 1rem;
     }
+
+    #install-banner {
+      display: none;
+      position: fixed;
+      bottom: calc(16px + env(safe-area-inset-bottom));
+      left: 16px;
+      right: 16px;
+      max-width: 608px;
+      margin: 0 auto;
+      background: #0f766e;
+      color: #fff;
+      padding: 12px 14px;
+      border-radius: 10px;
+      font-size: 14px;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+      z-index: 50;
+    }
+
+    #install-banner.show {
+      display: flex;
+    }
+
+    #install-actions {
+      display: flex;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    #install-btn {
+      display: none;
+      background: #fff;
+      color: #0f766e;
+      border: 0;
+      border-radius: 6px;
+      padding: 6px 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    #install-dismiss {
+      background: transparent;
+      color: #fff;
+      border: 1px solid rgba(255, 255, 255, 0.5);
+      border-radius: 6px;
+      padding: 6px 10px;
+      cursor: pointer;
+    }
   </style>
 </head>
 
@@ -131,6 +193,14 @@
       <a href="https://bobbinz.co.uk" style="color: inherit; text-decoration: none;">bobbinz.co.uk</a>
     </footer>
   </main>
+
+  <div id="install-banner" role="region" aria-label="Install app">
+    <span id="install-text">Add this to your home screen for quick access.</span>
+    <div id="install-actions">
+      <button id="install-btn" type="button">Install</button>
+      <button id="install-dismiss" type="button" aria-label="Dismiss">✕</button>
+    </div>
+  </div>
 
   <script>
     const STALE_AFTER_HOURS = 48;
@@ -150,7 +220,7 @@
     function parseIsoDate(iso) {
       const [y, m, d] = String(iso).split("-").map(Number);
       if (!y || !m || !d) return null;
-      return new Date(Date.UTC(y, m - 1, d));
+      return new Date(y, m - 1, d);
     }
 
     function toLocalIso(date) {
@@ -212,7 +282,7 @@
         tomorrow.setDate(tomorrow.getDate() + 1);
         const tomorrowIso = toLocalIso(tomorrow);
 
-        listEl.innerHTML = "";
+        listEl.replaceChildren();
         for (const bin of bins) {
           const isSoon = bin.next_collection === todayIso || bin.next_collection === tomorrowIso;
           const card = document.createElement("article");
@@ -240,11 +310,62 @@
       } catch (err) {
         warningEl.hidden = true;
         document.getElementById("updated").textContent = "Could not load schedule";
-        listEl.innerHTML = `<div class="error">Failed to load bins.json (${err.message}).</div>`;
+        const errEl = document.createElement("div");
+        errEl.className = "error";
+        errEl.textContent = `Failed to load bins.json (${err.message}).`;
+        listEl.replaceChildren(errEl);
       }
     }
 
     loadBins();
+
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.register("./sw.js").catch(() => {});
+    }
+
+    const banner = document.getElementById("install-banner");
+    const text = document.getElementById("install-text");
+    const installBtn = document.getElementById("install-btn");
+    const dismissBtn = document.getElementById("install-dismiss");
+
+    const isStandalone = window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
+    const isDismissed = localStorage.getItem("installBannerDismissed") === "1";
+    const isIOS = /iPhone|iPad|iPod/i.test(navigator.userAgent) ||
+      (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+
+    let deferredPrompt = null;
+
+    window.addEventListener("beforeinstallprompt", (e) => {
+      if (isStandalone || isDismissed) return;
+      e.preventDefault();
+      deferredPrompt = e;
+      installBtn.style.display = "inline-block";
+      banner.classList.add("show");
+    });
+
+    installBtn.addEventListener("click", async () => {
+      if (!deferredPrompt) return;
+      deferredPrompt.prompt();
+      await deferredPrompt.userChoice;
+      deferredPrompt = null;
+      banner.classList.remove("show");
+    });
+
+    window.addEventListener("appinstalled", () => {
+      deferredPrompt = null;
+      banner.classList.remove("show");
+    });
+
+    if (isIOS && !isStandalone && !isDismissed) {
+      text.textContent = "On iPhone/iPad: tap Share, then “Add to Home Screen”.";
+      banner.classList.add("show");
+    }
+
+    dismissBtn.addEventListener("click", () => {
+      localStorage.setItem("installBannerDismissed", "1");
+      banner.classList.remove("show");
+    });
   </script>
+  
 </body>
 </html>
