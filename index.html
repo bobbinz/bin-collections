@@ -153,6 +153,13 @@
       return new Date(Date.UTC(y, m - 1, d));
     }
 
+    function toLocalIso(date) {
+      const y = date.getFullYear();
+      const m = String(date.getMonth() + 1).padStart(2, "0");
+      const d = String(date.getDate()).padStart(2, "0");
+      return `${y}-${m}-${d}`;
+    }
+
     function renderUpdated(lastUpdated) {
       const updatedEl = document.getElementById("updated");
       const warningEl = document.getElementById("stale-warning");
@@ -199,12 +206,17 @@
         const bins = Array.isArray(data.bins) ? [...data.bins] : [];
         bins.sort((a, b) => String(a.next_collection || "").localeCompare(String(b.next_collection || "")));
 
-        const earliestDate = bins[0]?.next_collection;
+        const now = new Date();
+        const todayIso = toLocalIso(now);
+        const tomorrow = new Date(now);
+        tomorrow.setDate(tomorrow.getDate() + 1);
+        const tomorrowIso = toLocalIso(tomorrow);
 
         listEl.innerHTML = "";
         for (const bin of bins) {
+          const isSoon = bin.next_collection === todayIso || bin.next_collection === tomorrowIso;
           const card = document.createElement("article");
-          card.className = "bin" + (earliestDate && bin.next_collection === earliestDate ? " next-up" : "");
+          card.className = "bin" + (isSoon ? " next-up" : "");
 
           const left = document.createElement("div");
           const name = document.createElement("div");
