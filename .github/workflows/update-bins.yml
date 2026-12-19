@@ -9,7 +9,7 @@ permissions:
 
 jobs:
   update-bins:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-slim
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
