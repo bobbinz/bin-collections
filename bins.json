@@ -1,9 +1,9 @@
 {
   "bins": [
     {
-      "human_readable": "In -1 days",
+      "human_readable": "In 15 days",
       "name": "General Waste (Black)",
-      "next_collection": "2026-12-19"
+      "next_collection": "2027-01-04"
     },
     {
       "human_readable": "In 22 days",
@@ -21,5 +21,5 @@
       "next_collection": "2026-12-28"
     }
   ],
-  "last_updated": "2026-12-20T00:00:30.423971+00:00"
+  "last_updated": "2026-12-20T00:12:17.419477+00:00"
 }
