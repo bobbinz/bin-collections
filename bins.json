@@ -1,25 +1,25 @@
 {
   "bins": [
     {
-      "human_readable": "In 15 days",
+      "human_readable": "In 14 days",
       "name": "General Waste (Black)",
       "next_collection": "2027-01-04"
     },
     {
-      "human_readable": "In 22 days",
+      "human_readable": "In 21 days",
       "name": "Garden (Brown)",
       "next_collection": "2027-01-11"
     },
     {
-      "human_readable": "In 22 days",
+      "human_readable": "In 21 days",
       "name": "Glass (Bag / Red)",
       "next_collection": "2027-01-11"
     },
     {
-      "human_readable": "In 8 days",
+      "human_readable": "In 7 days",
       "name": "Recycling (Green)",
       "next_collection": "2026-12-28"
     }
   ],
-  "last_updated": "2026-12-20T00:12:17.419477+00:00"
+  "last_updated": "2026-12-21T00:00:30.504389+00:00"
 }
